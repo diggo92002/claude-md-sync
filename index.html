@@ -145,6 +145,7 @@ textarea{display:block;width:100%;min-height:58vh;border:0;resize:vertical;paddi
     <div><label for="sBranch">分支</label><input id="sBranch" placeholder="main"></div>
   </div>
   <label for="sTok">Personal access token</label><input id="sTok" type="password" autocomplete="off" placeholder="github_pat_…">
+  <p class="hint">上面三欄已填好預設值，直接用即可；改過之後想恢復預設，在欄位上點兩下。</p>
   <p class="hint">建議用 fine-grained token，只授權這個 repo 的 Contents：Read and write。Token 只存在這台電腦的瀏覽器裡，不會上傳到任何地方。</p>
   <div class="row" style="margin-top:18px"><button id="sClear">清除 token</button><button id="sCancel">取消</button><button class="up" id="sOk">儲存並連線</button></div>
 </div></div>
@@ -278,7 +279,9 @@ function drawHist(commits){
   }
 }
 
-function openSet(){const c=cfg();$('sRepo').value=ls.get('repo')||'';$('sPath').value=ls.get('path')||'';$('sBranch').value=ls.get('branch')||'';$('sTok').value=c.tok;$('setDlg').classList.add('on');$('sRepo').focus()}
+const DEF={sRepo:'diggo92002/claude-md',sPath:'CLAUDE.md',sBranch:'main'};
+for(const id in DEF)$(id).addEventListener('dblclick',e=>{e.target.value=DEF[id];e.target.select()});
+function openSet(){const c=cfg();$('sRepo').value=ls.get('repo')||DEF.sRepo;$('sPath').value=ls.get('path')||DEF.sPath;$('sBranch').value=ls.get('branch')||DEF.sBranch;$('sTok').value=c.tok;$('setDlg').classList.add('on');$('sTok').focus()}
 $('btnSet').onclick=openSet;
 $('sCancel').onclick=()=>$('setDlg').classList.remove('on');
 $('sClear').onclick=()=>{ls.del('tok');$('sTok').value='';say('已清除這台電腦的 token')};
