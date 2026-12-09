@@ -167,7 +167,7 @@ textarea{display:block;width:100%;min-height:58vh;border:0;resize:vertical;paddi
 </div></div>
 <div class="dlg set" id="setDlg"><div class="in">
   <h3>GitHub 設定（每台電腦設定一次）</h3>
-  <label for="sRepo">私人 repo（帳號/名稱）</label><input id="sRepo" placeholder="diggo92002/claude-md">
+  <label for="sRepo">私人 repo（帳號/名稱）</label><input id="sRepo" placeholder="帳號/claude-md">
   <div class="grid">
     <div><label for="sPath">預設打開的檔案</label><input id="sPath" placeholder="CLAUDE.md"></div>
     <div><label for="sBranch">分支</label><input id="sBranch" placeholder="main"></div>
@@ -186,7 +186,9 @@ textarea{display:block;width:100%;min-height:58vh;border:0;resize:vertical;paddi
 const $=id=>document.getElementById(id);
 const txt=$('txt'),LS='claudemd-gh:';
 const ls={get(k){try{return localStorage.getItem(LS+k)}catch(e){return null}},set(k,v){try{localStorage.setItem(LS+k,v)}catch(e){}},del(k){try{localStorage.removeItem(LS+k)}catch(e){}}};
-const DEF={sRepo:'diggo92002/claude-md',sPath:'CLAUDE.md',sBranch:'main'};
+// 放在 <帳號>.github.io 時，預設 repo 自動用該帳號的 claude-md，別人複製這個網頁也能直接用
+const OWNER=location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]:'diggo92002';
+const DEF={sRepo:OWNER+'/claude-md',sPath:'CLAUDE.md',sBranch:'main'};
 const cfg=()=>({repo:(ls.get('repo')||DEF.sRepo).trim(),path:(ls.get('path')||DEF.sPath).trim(),branch:(ls.get('branch')||DEF.sBranch).trim(),tok:ls.get('tok')||''});
 // 每個檔案各自的狀態，鍵名後面加上路徑
 const fk=(k,p)=>k+':'+p;
