@@ -77,6 +77,27 @@ header p{margin:8px 0 0;color:#b8cde3;max-width:60ch}
 </section>
 
 <style>
+.files{margin-top:20px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.files .hd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.files h2{font-size:18px;font-weight:700;margin:0}
+.files .hd button{min-height:38px;font-size:14px}
+.grp{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.grp:first-of-type{border-top:0}
+.grp .gn{flex:0 0 9em;font-weight:500;color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.grp .fl{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.fb{min-height:36px;font-size:14px;padding:0 12px;border-radius:999px}
+.fb.on{background:var(--sea);color:#fff;border-color:var(--sea)}
+.fb.dirty::after{content:" ●";color:var(--pink)}
+.zip{min-height:36px;font-size:13px;color:var(--mute);background:transparent}
+@media(max-width:600px){.grp .gn{flex-basis:100%}}
+.cur{font-weight:700;font-size:15px;margin-right:4px;overflow-wrap:anywhere}
+</style>
+<section class="wrap files">
+  <div class="hd"><h2>檔案</h2><span><button id="btnNew">＋ 新增檔案</button> <button id="btnZipAll">全部下載（zip）</button></span></div>
+  <div id="flist"><div class="empty">連線後顯示 repo 裡的檔案</div></div>
+</section>
+
+<style>
 .ed{margin-top:20px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
 .bar .sp{flex:1}
@@ -91,11 +112,12 @@ textarea{display:block;width:100%;min-height:58vh;border:0;resize:vertical;paddi
 </style>
 <section class="wrap ed">
   <div class="bar">
+    <span class="cur" id="curName">CLAUDE.md</span>
     <button class="tab on" id="tEdit">編輯</button>
     <button class="tab" id="tPrev">預覽</button>
     <span class="sp"></span>
-    <button id="btnImport">匯入 .md 檔</button>
-    <button id="btnSave">下載 .md 檔</button>
+    <button id="btnImport">匯入檔案</button>
+    <button id="btnSave">下載這個檔案</button>
     <button id="btnCopy">複製全文</button>
     <input type="file" id="file" accept=".md,.markdown,.txt,text/*" hidden>
   </div>
@@ -116,7 +138,7 @@ textarea{display:block;width:100%;min-height:58vh;border:0;resize:vertical;paddi
 </style>
 <section class="wrap hist">
   <h2>上傳紀錄</h2>
-  <p>每次上傳都是 repo 裡的一次 commit，以下是最近 20 次。改壞了可以載回編輯器再重新上傳。</p>
+  <p>目前這個檔案的最近 20 次 commit。改壞了可以載回編輯器再重新上傳。</p>
   <ul id="hist"><li class="empty">尚無紀錄</li></ul>
 </section>
 
@@ -137,11 +159,17 @@ textarea{display:block;width:100%;min-height:58vh;border:0;resize:vertical;paddi
 .set .hint{font-size:13px;color:var(--mute);margin:6px 0 0;line-height:1.5}
 .set .grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:0 10px}
 </style>
+<div class="dlg set" id="newDlg"><div class="in">
+  <h3>新增檔案</h3>
+  <label for="nPath">路徑（含資料夾）</label><input id="nPath" placeholder="範本/新檔案.md">
+  <p class="hint">用「/」分隔資料夾，例如「開發/git規則.md」。建立後在編輯器寫內容，按「上傳」才會存到 GitHub。</p>
+  <div class="row" style="margin-top:18px"><button id="nCancel">取消</button><button class="up" id="nOk">建立</button></div>
+</div></div>
 <div class="dlg set" id="setDlg"><div class="in">
   <h3>GitHub 設定（每台電腦設定一次）</h3>
   <label for="sRepo">私人 repo（帳號/名稱）</label><input id="sRepo" placeholder="diggo92002/claude-md">
   <div class="grid">
-    <div><label for="sPath">檔案路徑</label><input id="sPath" placeholder="CLAUDE.md"></div>
+    <div><label for="sPath">預設打開的檔案</label><input id="sPath" placeholder="CLAUDE.md"></div>
     <div><label for="sBranch">分支</label><input id="sBranch" placeholder="main"></div>
   </div>
   <label for="sTok">Personal access token</label><input id="sTok" type="password" autocomplete="off" placeholder="github_pat_…">
@@ -152,21 +180,31 @@ textarea{display:block;width:100%;min-height:58vh;border:0;resize:vertical;paddi
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
 const txt=$('txt'),LS='claudemd-gh:';
 const ls={get(k){try{return localStorage.getItem(LS+k)}catch(e){return null}},set(k,v){try{localStorage.setItem(LS+k,v)}catch(e){}},del(k){try{localStorage.removeItem(LS+k)}catch(e){}}};
-const cfg=()=>({repo:(ls.get('repo')||'diggo92002/claude-md').trim(),path:(ls.get('path')||'CLAUDE.md').trim(),branch:(ls.get('branch')||'main').trim(),tok:ls.get('tok')||''});
-let cloud=null,base=ls.get('base')||'',busy=false,ready=false;
+const DEF={sRepo:'diggo92002/claude-md',sPath:'CLAUDE.md',sBranch:'main'};
+const cfg=()=>({repo:(ls.get('repo')||DEF.sRepo).trim(),path:(ls.get('path')||DEF.sPath).trim(),branch:(ls.get('branch')||DEF.sBranch).trim(),tok:ls.get('tok')||''});
+// 每個檔案各自的狀態，鍵名後面加上路徑
+const fk=(k,p)=>k+':'+p;
+// 舊版（只管一個檔案）存的資料，搬到 CLAUDE.md 的鍵名底下
+if(ls.get('draft')!==null&&ls.get(fk('draft','CLAUDE.md'))===null){for(const k of['draft','base','lastSynced']){const v=ls.get(k);if(v!==null)ls.set(fk(k,'CLAUDE.md'),v)}}
+let cur=ls.get('cur')||cfg().path,cloud=null,busy=false,ready=false,tree=[],newPaths=new Set(JSON.parse(ls.get('newPaths')||'[]'));
+const base=()=>ls.get(fk('base',cur))||'';
 
-const fmt=ms=>{if(!ms)return'—';const d=new Date(ms),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
+const TZ='Asia/Taipei';
+const fmt=ms=>{if(!ms)return'—';const o=new Intl.DateTimeFormat('zh-TW',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date(ms));const g=t=>o.find(x=>x.type===t).value;return `${g('year')}-${g('month')}-${g('day')} ${g('hour')}:${g('minute')}`};
 const ago=ms=>{const s=(Date.now()-ms)/1000;if(s<60)return'剛剛';if(s<3600)return Math.floor(s/60)+' 分鐘前';if(s<86400)return Math.floor(s/3600)+' 小時前';return Math.floor(s/86400)+' 天前'};
 const say=(m,t=3500)=>{$('msg').textContent=m;clearTimeout(say.t);if(t)say.t=setTimeout(()=>$('msg').textContent='',t)};
 const ask=(title,body,yes='確定')=>new Promise(r=>{$('dT').textContent=title;$('dB').textContent=body;$('dYes').textContent=yes;$('dlg').classList.add('on');const done=v=>{$('dlg').classList.remove('on');$('dYes').onclick=$('dNo').onclick=null;r(v)};$('dYes').onclick=()=>done(true);$('dNo').onclick=()=>done(false)});
 const b64e=s=>{const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.length;i+=0x8000)o+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(o)};
 const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
 const encPath=p=>p.split('/').map(encodeURIComponent).join('/');
+const baseName=p=>p.split('/').pop();
+const dirName=p=>p.includes('/')?p.slice(0,p.lastIndexOf('/')):'';
 
 async function gh(url,opt={}){
   const c=cfg();
@@ -175,92 +213,155 @@ async function gh(url,opt={}){
   if(!r.ok){let m='';try{m=(await r.json()).message}catch(e){}throw new Error(r.status===401?'token 無效或已過期':r.status===403?'token 沒有這個 repo 的權限（'+m+'）':r.status===409?'版本衝突，請先下載':m||('HTTP '+r.status))}
   return r.json();
 }
-async function fetchFile(ref){
+async function fetchFile(path,ref){
   const c=cfg();
-  const j=await gh('/contents/'+encPath(c.path)+'?ref='+encodeURIComponent(ref||c.branch));
-  if(!j)return null;
+  const j=await gh('/contents/'+encPath(path)+'?ref='+encodeURIComponent(ref||c.branch));
+  if(!j||Array.isArray(j))return null;
   let content=j.content?b64d(j.content):'';
   if(!j.content&&j.size>0){const blob=await gh('/git/blobs/'+j.sha);content=b64d(blob.content)}
   return {sha:j.sha,content};
 }
-async function fileMeta(){
-  const c=cfg();
-  const q=await gh('/commits?path='+encodeURIComponent(c.path)+'&sha='+encodeURIComponent(c.branch)+'&per_page=20');
-  return q||[];
-}
+const commitsOf=async path=>(await gh('/commits?path='+encodeURIComponent(path)+'&sha='+encodeURIComponent(cfg().branch)+'&per_page=20'))||[];
 const devOf=m=>{const x=/（(.+?)）/.exec(m||'');return x?x[1]:''};
 
 $('devName').value=ls.get('dev')||'';
 $('devName').addEventListener('input',e=>ls.set('dev',e.target.value.trim()));
-const draft=ls.get('draft');if(draft!==null)txt.value=draft;
 
 function stats(){const v=txt.value;$('stats').textContent=`${v?v.split('\n').length:0} 行 · ${v.length} 字`}
+function isDirty(p){const d=ls.get(fk('draft',p));return d!==null&&d!==(ls.get(fk('lastSynced',p))??d)}
 function render(){
   stats();
+  $('curName').textContent=cur;
   const c=cloud;
   if(ready){
-    $('cloudWhen').textContent=c?fmt(c.at):'repo 裡還沒有這個檔案';
-    $('cloudWho').textContent=c?`${ago(c.at)}${c.dev?'由「'+c.dev+'」':''}上傳 · ${c.content.split('\n').length} 行`:'按「上傳」存第一份';
+    $('cloudWhen').textContent=c?fmt(c.at):'GitHub 上還沒有這個檔案';
+    $('cloudWho').textContent=c?`${cur} · ${ago(c.at)}${c.dev?'由「'+c.dev+'」':''}上傳 · ${c.content.split('\n').length} 行`:cur+' · 按「上傳」存第一份';
   }
   let cls='',label,info;
   const same=c&&c.content===txt.value;
   if(!ready){label=cfg().tok?'連線中…':'尚未設定';info=cfg().tok?' ':'先按右上角「GitHub 設定」'}
-  else if(!c&&!txt.value){label='空白';info='貼上或匯入你的 CLAUDE.md'}
+  else if(!c&&!txt.value){label='空白';info='寫下內容或匯入檔案'}
   else if(same){cls='ok';label='與 GitHub 一致';info='不需要上傳或下載'}
-  else if(c&&c.sha!==base){cls='new';label='GitHub 有較新版本';info=base?'其他電腦上傳過，建議先下載':'這台電腦還沒下載過'}
+  else if(c&&c.sha!==base()){cls='new';label='GitHub 有較新版本';info=base()?'其他電腦上傳過，建議先下載':'這台電腦還沒下載過'}
   else{cls='warn';label='有未上傳的修改';info='改完記得按「上傳到 GitHub」'}
   $('localState').innerHTML=`<span class="dot ${cls}"></span>`;$('localState').append(label);
   $('localInfo').textContent=info;
   $('btnUp').disabled=!ready||busy||same||!txt.value.trim();
   $('btnDown').disabled=!ready||busy||!c||same;
+  for(const b of document.querySelectorAll('.fb')){b.classList.toggle('on',b.dataset.p===cur);b.classList.toggle('dirty',isDirty(b.dataset.p))}
 }
-txt.addEventListener('input',()=>{ls.set('draft',txt.value);render()});
+txt.addEventListener('input',()=>{ls.set(fk('draft',cur),txt.value);render()});
 
-async function refresh(){
-  const c=cfg();
-  if(!c.tok){ready=false;$('cloudWhen').textContent='尚未連線';$('cloudWho').textContent=' ';render();return}
+// 檔案清單：依資料夾分組
+function drawFiles(){
+  const box=$('flist');box.innerHTML='';
+  const paths=[...new Set([...tree.map(t=>t.path),...newPaths])].filter(p=>p!=='README.md'||newPaths.has(p));
+  if(!paths.length){box.innerHTML='<div class="empty">尚無檔案</div>';return}
+  const groups={};
+  for(const p of paths){(groups[dirName(p)]??=[]).push(p)}
+  const keys=Object.keys(groups).sort((a,b)=>a===''?-1:b===''?1:a.localeCompare(b,'zh-Hant'));
+  for(const k of keys){
+    const g=document.createElement('div');g.className='grp';
+    const n=document.createElement('div');n.className='gn';n.textContent=k||'最上層';
+    const fl=document.createElement('div');fl.className='fl';
+    for(const p of groups[k].sort((a,b)=>a.localeCompare(b))){
+      const b=document.createElement('button');b.className='fb';b.dataset.p=p;b.textContent=baseName(p);b.title=p;
+      b.onclick=()=>openFile(p);fl.append(b);
+    }
+    g.append(n,fl);
+    if(k){const z=document.createElement('button');z.className='zip';z.textContent='整包下載';z.onclick=()=>zipDir(k);g.append(z)}
+    box.append(g);
+  }
+  render();
+}
+async function loadTree(){
+  const j=await gh('/git/trees/'+encodeURIComponent(cfg().branch)+'?recursive=1');
+  tree=j?j.tree.filter(t=>t.type==='blob'):[];
+  for(const t of tree)newPaths.delete(t.path);
+  ls.set('newPaths',JSON.stringify([...newPaths]));
+  drawFiles();
+}
+
+async function openFile(p){
+  cur=p;ls.set('cur',p);
+  const d=ls.get(fk('draft',p));txt.value=d??'';
+  cloud=null;render();
+  await refreshCurrent(d===null);
+  if($('preview').style.display==='block')$('tPrev').onclick();
+}
+async function refreshCurrent(fillIfEmpty){
+  if(!cfg().tok){ready=false;$('cloudWhen').textContent='尚未連線';$('cloudWho').textContent=' ';render();return}
   $('cloudWhen').textContent='讀取中…';
   try{
-    const f=await fetchFile();
-    const commits=await fileMeta();
+    const p=cur,f=await fetchFile(p),commits=await commitsOf(p);
+    if(p!==cur)return;
     const top=commits[0];
     cloud=f?{...f,at:top?Date.parse(top.commit.committer.date):0,dev:top?devOf(top.commit.message):''}:null;
     ready=true;drawHist(commits);
-  }catch(e){ready=false;$('cloudWhen').textContent='連線失敗';$('cloudWho').textContent=e.message;}
+    // 這台電腦第一次打開這個檔案：直接帶入 GitHub 版本
+    if(fillIfEmpty&&f&&ls.get(fk('draft',p))===null){txt.value=f.content;ls.set(fk('draft',p),f.content);ls.set(fk('base',p),f.sha);ls.set(fk('lastSynced',p),f.content)}
+  }catch(e){ready=false;$('cloudWhen').textContent='連線失敗';$('cloudWho').textContent=e.message}
   render();
 }
+async function refresh(){
+  if(!cfg().tok){ready=false;$('cloudWhen').textContent='尚未連線';$('cloudWho').textContent=' ';render();return}
+  try{await loadTree()}catch(e){$('flist').innerHTML='';const d=document.createElement('div');d.className='empty';d.textContent='讀取檔案清單失敗：'+e.message;$('flist').append(d)}
+  await openFile(cur);
+}
+
 async function upload(){
   busy=true;render();
   try{
-    const c=cfg(),cur=await fetchFile();
-    if(cur&&cur.sha!==base&&cur.content!==txt.value){
+    const c=cfg(),p=cur,f=await fetchFile(p);
+    if(f&&f.sha!==base()&&f.content!==txt.value){
       busy=false;render();
-      if(!await ask('GitHub 有你沒看過的新版本','另一台電腦上傳過新的內容。直接上傳會蓋掉它（舊版仍留在 commit 紀錄裡）。','仍要上傳'))return;
+      if(!await ask('GitHub 有你沒看過的新版本',`${p} 在另一台電腦上傳過新的內容。直接上傳會蓋掉它（舊版仍留在 commit 紀錄裡）。`,'仍要上傳'))return;
       busy=true;render();
     }
     const dev=$('devName').value.trim()||'未命名電腦';
-    const body={message:`更新 ${c.path}（${dev}）`,content:b64e(txt.value),branch:c.branch};
-    if(cur)body.sha=cur.sha;
-    const r=await gh('/contents/'+encPath(c.path),{method:'PUT',body:JSON.stringify(body)});
+    const body={message:`更新 ${p}（${dev}）`,content:b64e(txt.value),branch:c.branch};
+    if(f)body.sha=f.sha;
+    const r=await gh('/contents/'+encPath(p),{method:'PUT',body:JSON.stringify(body)});
     if(!r)throw new Error('找不到 repo 或分支，請檢查設定');
-    base=r.content.sha;ls.set('base',base);ls.set('lastSynced',txt.value);
-    say('已上傳到 GitHub ✓');
-    await refresh();
+    ls.set(fk('base',p),r.content.sha);ls.set(fk('lastSynced',p),txt.value);
+    say('已上傳 '+p+' ✓');
+    if(!f)await loadTree().catch(()=>{});
+    await refreshCurrent(false);
   }catch(e){say('上傳失敗：'+e.message,0)}
   busy=false;render();
 }
 async function download(){
   try{
-    const f=await fetchFile();
-    if(!f){say('repo 裡還沒有這個檔案');return}
-    if(txt.value&&txt.value!==f.content&&txt.value!==ls.get('lastSynced')){
-      if(!await ask('要用 GitHub 版本取代編輯器內容嗎？','編輯器裡目前的修改會被覆蓋。若想保留，請先按「下載 .md 檔」或「複製全文」。','取代'))return;
+    const p=cur,f=await fetchFile(p);
+    if(!f){say('GitHub 上還沒有這個檔案');return}
+    if(txt.value&&txt.value!==f.content&&txt.value!==ls.get(fk('lastSynced',p))){
+      if(!await ask('要用 GitHub 版本取代編輯器內容嗎？','編輯器裡目前的修改會被覆蓋。若想保留，請先按「下載這個檔案」或「複製全文」。','取代'))return;
     }
-    txt.value=f.content;base=f.sha;
-    ls.set('base',base);ls.set('draft',txt.value);ls.set('lastSynced',txt.value);
-    if(cloud)cloud.content=f.content,cloud.sha=f.sha;
+    txt.value=f.content;
+    ls.set(fk('base',p),f.sha);ls.set(fk('draft',p),f.content);ls.set(fk('lastSynced',p),f.content);
+    if(cloud){cloud.content=f.content;cloud.sha=f.sha}
     say('已下載最新版 ✓');render();
   }catch(e){say('下載失敗：'+e.message,0)}
+}
+function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+// 資料夾（或全部）打包成 zip，內容一律取 GitHub 上的版本
+async function zipDir(dir){
+  if(typeof JSZip==='undefined'){say('打包元件載入失敗，請重新整理',0);return}
+  const items=tree.filter(t=>dir===null||t.path===dir||t.path.startsWith(dir+'/'));
+  if(!items.length){say('這個資料夾在 GitHub 上沒有檔案');return}
+  try{
+    const zip=new JSZip();let n=0;
+    for(const t of items){
+      say(`打包中 ${++n}/${items.length}…`,0);
+      const blob=await gh('/git/blobs/'+t.sha);
+      const rel=dir?t.path.slice(dir.length+1):t.path;
+      zip.file(rel,Uint8Array.from(atob(blob.content.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+    }
+    const out=await zip.generateAsync({type:'blob'});
+    const d=new Intl.DateTimeFormat('en-CA',{timeZone:TZ}).format(new Date()).replace(/-/g,'');
+    saveBlob(out,`${dir?dir.split('/').join('-'):'claude-md'}-${d}.zip`);
+    say(`已下載 ${items.length} 個檔案（GitHub 上的版本）`);
+  }catch(e){say('打包失敗：'+e.message,0)}
 }
 function drawHist(commits){
   const ul=$('hist');ul.innerHTML='';
@@ -271,15 +372,14 @@ function drawHist(commits){
     const m=document.createElement('span');m.className='m';m.textContent=(devOf(cm.commit.message)||cm.commit.message.split('\n')[0])+' · '+cm.sha.slice(0,7);
     const b=document.createElement('button');b.textContent='載入編輯器';
     b.onclick=async()=>{
-      try{const f=await fetchFile(cm.sha);if(!f)return say('這個版本沒有該檔案');
+      try{const f=await fetchFile(cur,cm.sha);if(!f)return say('這個版本沒有該檔案');
         if(txt.value&&txt.value!==f.content&&!await ask('載入這個版本？','編輯器目前的內容會被取代，載入後需要再按「上傳」才會成為最新版。','載入'))return;
-        txt.value=f.content;ls.set('draft',txt.value);render();say('已載入 '+cm.sha.slice(0,7));window.scrollTo({top:0,behavior:'smooth'})}catch(e){say('載入失敗：'+e.message,0)}
+        txt.value=f.content;ls.set(fk('draft',cur),txt.value);render();say('已載入 '+cm.sha.slice(0,7));window.scrollTo({top:0,behavior:'smooth'})}catch(e){say('載入失敗：'+e.message,0)}
     };
     li.append(t,m,b);ul.append(li);
   }
 }
 
-const DEF={sRepo:'diggo92002/claude-md',sPath:'CLAUDE.md',sBranch:'main'};
 for(const id in DEF)$(id).addEventListener('dblclick',e=>{e.target.value=DEF[id];e.target.select()});
 function openSet(){const c=cfg();$('sRepo').value=ls.get('repo')||DEF.sRepo;$('sPath').value=ls.get('path')||DEF.sPath;$('sBranch').value=ls.get('branch')||DEF.sBranch;$('sTok').value=c.tok;$('setDlg').classList.add('on');$('sTok').focus()}
 $('btnSet').onclick=openSet;
@@ -291,15 +391,26 @@ $('sOk').onclick=()=>{
   const t=$('sTok').value.trim();if(t)ls.set('tok',t);
   $('setDlg').classList.remove('on');refresh();
 };
+$('btnNew').onclick=()=>{$('nPath').value=dirName(cur)?dirName(cur)+'/':'';$('newDlg').classList.add('on');$('nPath').focus()};
+$('nCancel').onclick=()=>$('newDlg').classList.remove('on');
+$('nOk').onclick=()=>{
+  const p=$('nPath').value.trim().replace(/^\/+|\/+$/g,'').replace(/\/{2,}/g,'/');
+  if(!p||p.endsWith('/')||/(^|\/)\.\.?(\/|$)/.test(p)){say('請輸入完整的檔案路徑，例如 範本/新檔案.md');return}
+  if(tree.some(t=>t.path===p)){$('newDlg').classList.remove('on');openFile(p);return}
+  newPaths.add(p);ls.set('newPaths',JSON.stringify([...newPaths]));
+  $('newDlg').classList.remove('on');drawFiles();openFile(p);say('已建立 '+p+'，寫好內容後按「上傳」');
+};
+$('btnZipAll').onclick=()=>zipDir(null);
 
 $('btnUp').onclick=upload;$('btnDown').onclick=download;
 $('tEdit').onclick=()=>{txt.style.display='block';$('preview').style.display='none';$('tEdit').classList.add('on');$('tPrev').classList.remove('on')};
 $('tPrev').onclick=()=>{const p=$('preview');try{p.innerHTML=DOMPurify.sanitize(marked.parse(txt.value||'*（空白）*'))}catch(e){p.textContent=txt.value}txt.style.display='none';p.style.display='block';$('tPrev').classList.add('on');$('tEdit').classList.remove('on')};
 $('btnImport').onclick=()=>$('file').click();
-$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();e.target.value='';if(txt.value&&txt.value!==t&&!await ask('匯入 '+f.name+'？','編輯器目前的內容會被取代。匯入後按「上傳」才會存到 GitHub。','匯入'))return;txt.value=t;ls.set('draft',t);render();say('已匯入 '+f.name)};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();e.target.value='';if(txt.value&&txt.value!==t&&!await ask('匯入 '+f.name+'？',`會取代 ${cur} 在編輯器裡的內容。匯入後按「上傳」才會存到 GitHub。`,'匯入'))return;txt.value=t;ls.set(fk('draft',cur),t);render();say('已匯入 '+f.name)};
 $('btnCopy').onclick=async()=>{try{await navigator.clipboard.writeText(txt.value);say('已複製 ✓')}catch(e){txt.select();say('請按 Ctrl/⌘+C 複製')}};
-$('btnSave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt.value],{type:'text/markdown'}));a.download='CLAUDE.md';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);say('已存成 CLAUDE.md')};
+$('btnSave').onclick=()=>{saveBlob(new Blob([txt.value],{type:'text/plain;charset=utf-8'}),baseName(cur));say('已存成 '+baseName(cur))};
 
+txt.value=ls.get(fk('draft',cur))??'';
 render();
 refresh();if(!cfg().tok)openSet();
 }
