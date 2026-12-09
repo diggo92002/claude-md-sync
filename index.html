@@ -298,7 +298,7 @@ $('btnCopy').onclick=async()=>{try{await navigator.clipboard.writeText(txt.value
 $('btnSave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt.value],{type:'text/markdown'}));a.download='CLAUDE.md';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);say('已存成 CLAUDE.md')};
 
 render();
-if(cfg().tok)refresh();else openSet();
+refresh();if(!cfg().tok)openSet();
 }
 </script>
 </body>
