@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我的 CLAUDE.md</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;500;700&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, precise utility; one job — keep one file in sync
+   IDEA: a sync console — cloud copy above, your local copy below, arrows between
+   PICTURE: the editor itself, large, with a two-state sync strip over it
+   COLOUR and TYPE: deep sea #0a2540, sky #8fd3ff, white, signal pink #ff5c8a; Hanken Grotesk + Noto Sans TC
+   LAYOUT: header strip, sync strip, editor full width, history below */
+:root{color-scheme:light dark;--sea:#0a2540;--sea2:#123459;--sky:#8fd3ff;--pink:#ff5c8a;--bg:light-dark(#f4f8fc,#06182b);--card:light-dark(#fff,#0d2440);--ink:light-dark(#0a2540,#eaf4ff);--mute:light-dark(#5a7090,#8aa3c0);--line:light-dark(#d6e2ee,#1f3b5e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk","Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--sea);color:#fff;padding:28px 0 92px}
+header .wrap{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+h1{font-weight:300;font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;text-wrap:balance}
+h1 b{font-weight:700;color:var(--sky)}
+header p{margin:8px 0 0;color:#b8cde3;max-width:60ch}
+.dev{display:flex;gap:8px;align-items:center;color:#b8cde3;font-size:14px}
+.hdr-r{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.gear{background:transparent;color:#fff;border-color:#2b4c74;min-height:40px}
+.dev input{font:inherit;font-size:16px;width:150px;min-height:40px;border-radius:8px;border:1px solid #2b4c74;background:var(--sea2);color:#fff;padding:0 10px}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1><b>CLAUDE.md</b> 雲端同步</h1>
+      <p>CLAUDE.md 存在你的私人 GitHub repo。改完按「上傳」，換電腦後按「下載」取得最新版——都由你手動決定。</p>
+    </div>
+    <div class="hdr-r"><label class="dev">這台電腦叫做 <input id="devName" placeholder="例如：家裡桌機" maxlength="30"></label><button class="gear" id="btnSet">⚙ GitHub 設定</button></div>
+  </div>
+</header>
+
+<style>
+.sync{margin-top:-64px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:stretch}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 10px 30px -18px #0a254088}
+.box h2{font-size:14px;font-weight:500;color:var(--mute);margin:0 0 4px}
+.box .big{font-size:22px;font-weight:700;line-height:1.2}
+.box .sm{font-size:14px;color:var(--mute);margin-top:4px}
+.arrows{display:flex;flex-direction:column;gap:10px;justify-content:center}
+.up{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:700}
+.down{background:var(--sky);border-color:var(--sky);color:#0a2540;font-weight:700}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--mute);vertical-align:middle}
+.dot.ok{background:#3ccf91}.dot.warn{background:var(--pink)}.dot.new{background:var(--sky)}
+@media(max-width:700px){.sync{grid-template-columns:1fr}.arrows{flex-direction:row}.arrows button{flex:1}}
+</style>
+<section class="wrap sync">
+  <div class="box">
+    <h2>GitHub 上的版本</h2>
+    <div class="big" id="cloudWhen">連線中…</div>
+    <div class="sm" id="cloudWho">&nbsp;</div>
+  </div>
+  <div class="arrows">
+    <button class="up" id="btnUp" disabled>↑ 上傳到 GitHub</button>
+    <button class="down" id="btnDown" disabled>↓ 下載最新版</button>
+  </div>
+  <div class="box">
+    <h2>這台電腦（編輯器）</h2>
+    <div class="big" id="localState"><span class="dot"></span>尚未載入</div>
+    <div class="sm" id="localInfo">&nbsp;</div>
+  </div>
+</section>
+
+<style>
+.ed{margin-top:20px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.bar .sp{flex:1}
+.bar button{min-height:40px;font-size:15px}
+.tab.on{background:var(--sea);color:#fff;border-color:var(--sea)}
+textarea{display:block;width:100%;min-height:58vh;border:0;resize:vertical;padding:18px 20px;background:transparent;color:var(--ink);font:15px/1.65 "JetBrains Mono",ui-monospace,monospace;tab-size:2}
+#preview{display:none;padding:8px 28px 24px;min-height:58vh;max-width:820px}
+#preview h1,#preview h2,#preview h3{line-height:1.2;margin:1.2em 0 .4em}#preview h1{font-size:28px;font-weight:700}
+#preview code{font-family:"JetBrains Mono",monospace;font-size:14px;background:var(--bg);padding:1px 5px;border-radius:4px}
+#preview pre{background:var(--bg);padding:12px 14px;border-radius:8px;overflow-x:auto}#preview pre code{padding:0}
+.foot{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;padding:8px 16px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+</style>
+<section class="wrap ed">
+  <div class="bar">
+    <button class="tab on" id="tEdit">編輯</button>
+    <button class="tab" id="tPrev">預覽</button>
+    <span class="sp"></span>
+    <button id="btnImport">匯入 .md 檔</button>
+    <button id="btnSave">下載 .md 檔</button>
+    <button id="btnCopy">複製全文</button>
+    <input type="file" id="file" accept=".md,.markdown,.txt,text/*" hidden>
+  </div>
+  <textarea id="txt" spellcheck="false" placeholder="# 我的 CLAUDE.md&#10;&#10;在這裡寫下你希望 Claude 每次都知道的事……&#10;寫好後按上面的「↑ 上傳到 GitHub」。"></textarea>
+  <div id="preview"></div>
+  <div class="foot"><span id="stats">0 行 · 0 字</span><span id="msg" role="status"></span></div>
+</section>
+
+<style>
+.hist{margin:28px auto 56px}
+.hist h2{font-size:22px;font-weight:700;margin:0 0 4px}
+.hist p{margin:0 0 12px;color:var(--mute);font-size:15px}
+.hist ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.hist li{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
+.hist li .t{font-weight:500;white-space:nowrap}.hist li .m{color:var(--mute);font-size:14px;flex:1}
+.hist li button{min-height:38px;font-size:14px}
+.empty{color:var(--mute);padding:14px 4px}
+</style>
+<section class="wrap hist">
+  <h2>上傳紀錄</h2>
+  <p>每次上傳都是 repo 裡的一次 commit，以下是最近 20 次。改壞了可以載回編輯器再重新上傳。</p>
+  <ul id="hist"><li class="empty">尚無紀錄</li></ul>
+</section>
+
+<style>
+.dlg{position:fixed;inset:0;background:#0a2540aa;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.dlg.on{display:flex}
+.dlg .in{background:var(--card);color:var(--ink);border-radius:16px;padding:22px;max-width:440px;width:100%}
+.dlg h3{margin:0 0 8px;font-size:20px}.dlg p{margin:0 0 18px;color:var(--mute)}
+.dlg .row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+</style>
+<div class="dlg" id="dlg"><div class="in"><h3 id="dT"></h3><p id="dB"></p><div class="row"><button id="dNo">取消</button><button class="up" id="dYes">確定</button></div></div></div>
+
+
+<style>
+.set .in{max-width:520px}
+.set label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+.set input{width:100%;font:inherit;font-size:16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}
+.set .hint{font-size:13px;color:var(--mute);margin:6px 0 0;line-height:1.5}
+.set .grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:0 10px}
+</style>
+<div class="dlg set" id="setDlg"><div class="in">
+  <h3>GitHub 設定（每台電腦設定一次）</h3>
+  <label for="sRepo">私人 repo（帳號/名稱）</label><input id="sRepo" placeholder="diggo92002/claude-md">
+  <div class="grid">
+    <div><label for="sPath">檔案路徑</label><input id="sPath" placeholder="CLAUDE.md"></div>
+    <div><label for="sBranch">分支</label><input id="sBranch" placeholder="main"></div>
+  </div>
+  <label for="sTok">Personal access token</label><input id="sTok" type="password" autocomplete="off" placeholder="github_pat_…">
+  <p class="hint">建議用 fine-grained token，只授權這個 repo 的 Contents：Read and write。Token 只存在這台電腦的瀏覽器裡，不會上傳到任何地方。</p>
+  <div class="row" style="margin-top:18px"><button id="sClear">清除 token</button><button id="sCancel">取消</button><button class="up" id="sOk">儲存並連線</button></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const txt=$('txt'),LS='claudemd-gh:';
+const ls={get(k){try{return localStorage.getItem(LS+k)}catch(e){return null}},set(k,v){try{localStorage.setItem(LS+k,v)}catch(e){}},del(k){try{localStorage.removeItem(LS+k)}catch(e){}}};
+const cfg=()=>({repo:(ls.get('repo')||'diggo92002/claude-md').trim(),path:(ls.get('path')||'CLAUDE.md').trim(),branch:(ls.get('branch')||'main').trim(),tok:ls.get('tok')||''});
+let cloud=null,base=ls.get('base')||'',busy=false,ready=false;
+
+const fmt=ms=>{if(!ms)return'—';const d=new Date(ms),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
+const ago=ms=>{const s=(Date.now()-ms)/1000;if(s<60)return'剛剛';if(s<3600)return Math.floor(s/60)+' 分鐘前';if(s<86400)return Math.floor(s/3600)+' 小時前';return Math.floor(s/86400)+' 天前'};
+const say=(m,t=3500)=>{$('msg').textContent=m;clearTimeout(say.t);if(t)say.t=setTimeout(()=>$('msg').textContent='',t)};
+const ask=(title,body,yes='確定')=>new Promise(r=>{$('dT').textContent=title;$('dB').textContent=body;$('dYes').textContent=yes;$('dlg').classList.add('on');const done=v=>{$('dlg').classList.remove('on');$('dYes').onclick=$('dNo').onclick=null;r(v)};$('dYes').onclick=()=>done(true);$('dNo').onclick=()=>done(false)});
+const b64e=s=>{const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.length;i+=0x8000)o+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(o)};
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const encPath=p=>p.split('/').map(encodeURIComponent).join('/');
+
+async function gh(url,opt={}){
+  const c=cfg();
+  const r=await fetch('https://api.github.com/repos/'+c.repo+url,{...opt,headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+c.tok,'X-GitHub-Api-Version':'2022-11-28',...(opt.body?{'Content-Type':'application/json'}:{})}});
+  if(r.status===404)return null;
+  if(!r.ok){let m='';try{m=(await r.json()).message}catch(e){}throw new Error(r.status===401?'token 無效或已過期':r.status===403?'token 沒有這個 repo 的權限（'+m+'）':r.status===409?'版本衝突，請先下載':m||('HTTP '+r.status))}
+  return r.json();
+}
+async function fetchFile(ref){
+  const c=cfg();
+  const j=await gh('/contents/'+encPath(c.path)+'?ref='+encodeURIComponent(ref||c.branch));
+  if(!j)return null;
+  let content=j.content?b64d(j.content):'';
+  if(!j.content&&j.size>0){const blob=await gh('/git/blobs/'+j.sha);content=b64d(blob.content)}
+  return {sha:j.sha,content};
+}
+async function fileMeta(){
+  const c=cfg();
+  const q=await gh('/commits?path='+encodeURIComponent(c.path)+'&sha='+encodeURIComponent(c.branch)+'&per_page=20');
+  return q||[];
+}
+const devOf=m=>{const x=/（(.+?)）/.exec(m||'');return x?x[1]:''};
+
+$('devName').value=ls.get('dev')||'';
+$('devName').addEventListener('input',e=>ls.set('dev',e.target.value.trim()));
+const draft=ls.get('draft');if(draft!==null)txt.value=draft;
+
+function stats(){const v=txt.value;$('stats').textContent=`${v?v.split('\n').length:0} 行 · ${v.length} 字`}
+function render(){
+  stats();
+  const c=cloud;
+  if(ready){
+    $('cloudWhen').textContent=c?fmt(c.at):'repo 裡還沒有這個檔案';
+    $('cloudWho').textContent=c?`${ago(c.at)}${c.dev?'由「'+c.dev+'」':''}上傳 · ${c.content.split('\n').length} 行`:'按「上傳」存第一份';
+  }
+  let cls='',label,info;
+  const same=c&&c.content===txt.value;
+  if(!ready){label=cfg().tok?'連線中…':'尚未設定';info=cfg().tok?' ':'先按右上角「GitHub 設定」'}
+  else if(!c&&!txt.value){label='空白';info='貼上或匯入你的 CLAUDE.md'}
+  else if(same){cls='ok';label='與 GitHub 一致';info='不需要上傳或下載'}
+  else if(c&&c.sha!==base){cls='new';label='GitHub 有較新版本';info=base?'其他電腦上傳過，建議先下載':'這台電腦還沒下載過'}
+  else{cls='warn';label='有未上傳的修改';info='改完記得按「上傳到 GitHub」'}
+  $('localState').innerHTML=`<span class="dot ${cls}"></span>`;$('localState').append(label);
+  $('localInfo').textContent=info;
+  $('btnUp').disabled=!ready||busy||same||!txt.value.trim();
+  $('btnDown').disabled=!ready||busy||!c||same;
+}
+txt.addEventListener('input',()=>{ls.set('draft',txt.value);render()});
+
+async function refresh(){
+  const c=cfg();
+  if(!c.tok){ready=false;$('cloudWhen').textContent='尚未連線';$('cloudWho').textContent=' ';render();return}
+  $('cloudWhen').textContent='讀取中…';
+  try{
+    const f=await fetchFile();
+    const commits=await fileMeta();
+    const top=commits[0];
+    cloud=f?{...f,at:top?Date.parse(top.commit.committer.date):0,dev:top?devOf(top.commit.message):''}:null;
+    ready=true;drawHist(commits);
+  }catch(e){ready=false;$('cloudWhen').textContent='連線失敗';$('cloudWho').textContent=e.message;}
+  render();
+}
+async function upload(){
+  busy=true;render();
+  try{
+    const c=cfg(),cur=await fetchFile();
+    if(cur&&cur.sha!==base&&cur.content!==txt.value){
+      busy=false;render();
+      if(!await ask('GitHub 有你沒看過的新版本','另一台電腦上傳過新的內容。直接上傳會蓋掉它（舊版仍留在 commit 紀錄裡）。','仍要上傳'))return;
+      busy=true;render();
+    }
+    const dev=$('devName').value.trim()||'未命名電腦';
+    const body={message:`更新 ${c.path}（${dev}）`,content:b64e(txt.value),branch:c.branch};
+    if(cur)body.sha=cur.sha;
+    const r=await gh('/contents/'+encPath(c.path),{method:'PUT',body:JSON.stringify(body)});
+    if(!r)throw new Error('找不到 repo 或分支，請檢查設定');
+    base=r.content.sha;ls.set('base',base);ls.set('lastSynced',txt.value);
+    say('已上傳到 GitHub ✓');
+    await refresh();
+  }catch(e){say('上傳失敗：'+e.message,0)}
+  busy=false;render();
+}
+async function download(){
+  try{
+    const f=await fetchFile();
+    if(!f){say('repo 裡還沒有這個檔案');return}
+    if(txt.value&&txt.value!==f.content&&txt.value!==ls.get('lastSynced')){
+      if(!await ask('要用 GitHub 版本取代編輯器內容嗎？','編輯器裡目前的修改會被覆蓋。若想保留，請先按「下載 .md 檔」或「複製全文」。','取代'))return;
+    }
+    txt.value=f.content;base=f.sha;
+    ls.set('base',base);ls.set('draft',txt.value);ls.set('lastSynced',txt.value);
+    if(cloud)cloud.content=f.content,cloud.sha=f.sha;
+    say('已下載最新版 ✓');render();
+  }catch(e){say('下載失敗：'+e.message,0)}
+}
+function drawHist(commits){
+  const ul=$('hist');ul.innerHTML='';
+  if(!commits.length){ul.innerHTML='<li class="empty">尚無紀錄</li>';return}
+  for(const cm of commits){
+    const li=document.createElement('li');
+    const t=document.createElement('span');t.className='t';t.textContent=fmt(Date.parse(cm.commit.committer.date));
+    const m=document.createElement('span');m.className='m';m.textContent=(devOf(cm.commit.message)||cm.commit.message.split('\n')[0])+' · '+cm.sha.slice(0,7);
+    const b=document.createElement('button');b.textContent='載入編輯器';
+    b.onclick=async()=>{
+      try{const f=await fetchFile(cm.sha);if(!f)return say('這個版本沒有該檔案');
+        if(txt.value&&txt.value!==f.content&&!await ask('載入這個版本？','編輯器目前的內容會被取代，載入後需要再按「上傳」才會成為最新版。','載入'))return;
+        txt.value=f.content;ls.set('draft',txt.value);render();say('已載入 '+cm.sha.slice(0,7));window.scrollTo({top:0,behavior:'smooth'})}catch(e){say('載入失敗：'+e.message,0)}
+    };
+    li.append(t,m,b);ul.append(li);
+  }
+}
+
+function openSet(){const c=cfg();$('sRepo').value=ls.get('repo')||'';$('sPath').value=ls.get('path')||'';$('sBranch').value=ls.get('branch')||'';$('sTok').value=c.tok;$('setDlg').classList.add('on');$('sRepo').focus()}
+$('btnSet').onclick=openSet;
+$('sCancel').onclick=()=>$('setDlg').classList.remove('on');
+$('sClear').onclick=()=>{ls.del('tok');$('sTok').value='';say('已清除這台電腦的 token')};
+$('sOk').onclick=()=>{
+  const r=$('sRepo').value.trim();if(r&&!/^[\w.-]+\/[\w.-]+$/.test(r)){say('repo 格式應為 帳號/名稱');return}
+  ls.set('repo',r);ls.set('path',$('sPath').value.trim());ls.set('branch',$('sBranch').value.trim());
+  const t=$('sTok').value.trim();if(t)ls.set('tok',t);
+  $('setDlg').classList.remove('on');refresh();
+};
+
+$('btnUp').onclick=upload;$('btnDown').onclick=download;
+$('tEdit').onclick=()=>{txt.style.display='block';$('preview').style.display='none';$('tEdit').classList.add('on');$('tPrev').classList.remove('on')};
+$('tPrev').onclick=()=>{const p=$('preview');try{p.innerHTML=DOMPurify.sanitize(marked.parse(txt.value||'*（空白）*'))}catch(e){p.textContent=txt.value}txt.style.display='none';p.style.display='block';$('tPrev').classList.add('on');$('tEdit').classList.remove('on')};
+$('btnImport').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();e.target.value='';if(txt.value&&txt.value!==t&&!await ask('匯入 '+f.name+'？','編輯器目前的內容會被取代。匯入後按「上傳」才會存到 GitHub。','匯入'))return;txt.value=t;ls.set('draft',t);render();say('已匯入 '+f.name)};
+$('btnCopy').onclick=async()=>{try{await navigator.clipboard.writeText(txt.value);say('已複製 ✓')}catch(e){txt.select();say('請按 Ctrl/⌘+C 複製')}};
+$('btnSave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt.value],{type:'text/markdown'}));a.download='CLAUDE.md';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);say('已存成 CLAUDE.md')};
+
+render();
+if(cfg().tok)refresh();else openSet();
+}
+</script>
+</body>
+</html>
